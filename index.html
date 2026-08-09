@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ayiti Shop | Commande par WhatsApp</title>
+    <style>
+        /* --- VARIABLES ET DESIGN --- */
+        :root {
+            --haiti-red: #d32f2f;
+            --haiti-blue: #1976d2;
+            --dark: #2c3e50;
+            --light: #f8f9fa;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body { background-color: var(--light); color: #333; }
+
+        /* --- NAVIGATION --- */
+        header {
+            background: #fff;
+            padding: 1rem 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .logo { font-size: 1.5rem; font-weight: 800; cursor: pointer; }
+        .logo span.blue { color: var(--haiti-blue); }
+        .logo span.red { color: var(--haiti-red); }
+
+        .cart-icon {
+            position: relative;
+            cursor: pointer;
+            font-size: 1.2rem;
+            background: none;
+            border: none;
+            padding: 10px;
+        }
+
+        #cart-count {
+            position: absolute;
+            top: -2px;
+            right: -2px;
+            background: var(--haiti-red);
+            color: white;
+            border-radius: 50%;
+            padding: 2px 7px;
+            font-size: 0.8rem;
+        }
+
+        /* --- SECTION PRODUITS --- */
+        .container { max-width: 1100px; margin: 40px auto; padding: 20px; }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 25px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            transition: 0.3s;
+        }
+
+        .card:hover { transform: translateY(-5px); }
+        .card-img { height: 200px; background-size: cover; background-position: center; }
+        .card-body { padding: 20px; text-align: center; }
+        .price { color: var(--haiti-red); font-weight: bold; font-size: 1.2rem; display: block; margin: 10px 0; }
+
+        .btn-add {
+            width: 100%;
+            padding: 10px;
+            border: none;
+            border-radius: 5px;
+            background: var(--haiti-blue);
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        /* --- MODAL PANIER --- */
+        #cart-modal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+        }
+
+        .modal-content {
+            background: white;
+            margin: 5% auto;
+            padding: 25px;
+            width: 90%;
+            max-width: 500px;
+            border-radius: 10px;
+            position: relative;
+        }
+
+        .close { position: absolute; right: 20px; top: 15px; font-size: 25px; cursor: pointer; }
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #eee;
+            padding: 15px 0;
+        }
+
+        .cart-controls button {
+            padding: 5px 10px;
+            cursor: pointer;
+            border: 1px solid #ddd;
+            background: #fff;
+        }
+
+        .total-section { margin-top: 20px; text-align: right; font-weight: bold; font-size: 1.2rem; }
+        
+        .btn-checkout {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            margin-top: 20px;
+            background: #25D366; /* Couleur WhatsApp */
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo"><span class="blue">AYITI</span><span class="red">SHOP</span></div>
+    <button class="cart-icon" onclick="toggleCart()">
+          Panier <span id="cart-count">0</span>
+    </button>
+</header>
+
+<div class="container">
+    <h2 style="margin-bottom: 30px;">Nos Produits</h2>
+    <div class="grid" id="product-list"></div>
+</div>
+
+<div id="cart-modal">
+    <div class="modal-content">
+        <span class="close" onclick="toggleCart()">&times;</span>
+        <h2>Votre Panier</h2>
+        <div id="cart-items-container"></div>
+        <div class="total-section">
+            Total: <span id="cart-total">0.00</span> €
+        </div>
+        <button class="btn-checkout" onclick="checkout()">
+              Envoyer la commande via WhatsApp
+        </button>
+    </div>
+</div>
+
+<script>
+// 1. CONFIGURATION
+const NUMERO_WHATSAPP = "33623423063"; // <--- METS TON NUMÉRO ICI (SANS LE +)
+
+const products = [
+ { id: 1, name: "Sport Shake", price: 5.00, },
+            { id: 2, name: "12 Pièces (fraise-banane et fraise)", price: 55.00, },
+            { id: 3, name: "Shake Bongú", price: 4.50, },
+            { id: 4, name: "Kolas Couronne", price: 5.00, },
+  { id: 5, name: "Kolas Choucoune", price: 2.50, },
+  { id: 6, name: "Limonade", price: 4.50, },
+  { id: 7, name: "Kolas Fanta", price: 4.50, },
+  { id: 8, name: "Tampico", price: 3.00, },
+  { id: 9, name: "V8", price: 3.00, },
+  { id: 10, name: "Malta H", price: 3.50, },
+    { id: 11, name: "Guiness Haïti", price: 5.00, },
+    { id: 12, name: "Bière Prestige", price: 4.50, },
+    { id: 13, name: "Toro", price: 4.00, },
+    
+];
+
+let cart = JSON.parse(localStorage.getItem('ayiti_cart')) || [];
+
+// 2. AFFICHAGE PRODUITS
+function displayProducts() {
+    const list = document.getElementById('product-list');
+    list.innerHTML = products.map(p => `
+        <div class="card">
+            <div class="card-img" style="background-image: url('${p.img}')"></div>
+            <div class="card-body">
+                <h3>${p.name}</h3>
+                <span class="price">${p.price.toFixed(2)} €</span>
+                <button class="btn-add" onclick="addToCart(${p.id})">Ajouter au panier</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+// 3. LOGIQUE PANIER
+function addToCart(id) {
+    const product = products.find(p => p.id === id);
+    const inCart = cart.find(item => item.id === id);
+    if (inCart) {
+        inCart.quantity++;
+    } else {
+        cart.push({ ...product, quantity: 1 });
+    }
+    updateUI();
+}
+
+function updateQuantity(id, change) {
+    const item = cart.find(i => i.id === id);
+    if (item) {
+        item.quantity += change;
+        if (item.quantity <= 0) {
+            cart = cart.filter(i => i.id !== id);
+        }
+    }
+    updateUI();
+}
+
+function updateUI() {
+    localStorage.setItem('ayiti_cart', JSON.stringify(cart));
+    
+    const count = cart.reduce((acc, item) => acc + item.quantity, 0);
+    document.getElementById('cart-count').innerText = count;
+
+    const container = document.getElementById('cart-items-container');
+    if (cart.length === 0) {
+        container.innerHTML = "<p style='margin:20px 0;'>Le panier est vide.</p>";
+    } else {
+        container.innerHTML = cart.map(item => `
+            <div class="cart-item">
+                <div>
+                    <strong>${item.name}</strong><br>
+                    <small>${item.price.toFixed(2)} € x ${item.quantity}</small>
+                </div>
+                <div class="cart-controls">
+                    <button onclick="updateQuantity(${item.id}, -1)">-</button>
+                    <button onclick="updateQuantity(${item.id}, 1)">+</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    const total = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+    document.getElementById('cart-total').innerText = total.toFixed(2);
+}
+
+function toggleCart() {
+    const modal = document.getElementById('cart-modal');
+    modal.style.display = (modal.style.display === 'block') ? 'none' : 'block';
+}
+
+// 4. FONCTION D'ENVOI WHATSAPP
+function checkout() {
+    if (cart.length === 0) return alert("Votre panier est vide !");
+
+    // Construction du message texte
+    let message = "Bonjour Ayiti Shop, je souhaite commander :\n\n";
+    
+    cart.forEach(item => {
+        message += `  ${item.name} (x${item.quantity}) - ${(item.price * item.quantity).toFixed(2)} €\n`;
+    });
+
